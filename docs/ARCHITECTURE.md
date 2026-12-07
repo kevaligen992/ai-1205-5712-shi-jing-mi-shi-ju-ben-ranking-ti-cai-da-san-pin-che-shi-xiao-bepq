@@ -15,6 +15,7 @@
 | `曝光疲劳与 IPS 去偏` | 对异构召回分执行 Z-Score 归一化、位置逆倾向纠偏与重玩衰减 | `src/escape_room_rank/repeat_play_penalizer/contracts.py` `src/escape_room_rank/repeat_play_penalizer/fatigue_debiase.py` `src/escape_room_rank/repeat_play_penalizer/service.py` | `tests/test_repeat_play_penalizer.py` |
 | `策略版本与失效传播` | 在 SQLite WAL 维护版本与哈希，乐观锁发布或回滚并触发下游缓存失效 | `src/escape_room_rank/escape_rank_registry/contracts.py` `src/escape_room_rank/escape_rank_registry/rank_wal.py` `src/escape_room_rank/escape_rank_registry/service.py` | `tests/test_escape_rank_registry.py` |
 | `重排轨迹与消融审计` | 持久化每次终排单轨迹、理由码分布与原序对比消融增量 | `src/escape_room_rank/escape_rerank_trace/contracts.py` `src/escape_room_rank/escape_rerank_trace/rerank_vault.py` `src/escape_room_rank/escape_rerank_trace/service.py` | `tests/test_escape_rerank_trace.py` |
+| `周末终榜主持编排` | 已发榜最小挪动、缺一提权关约前安排、冲突补位范围裁决、并发批次 GM 档期锁、撤档墓碑与旧排班拒绝、配额候补补齐、补位后题材增益审计重算 | `src/escape_room_rank/final_board/contracts.py` `ledger.py` `planner.py` `service.py` `scenario.py` | `tests/test_final_board.py` |
 
 ## 关键工程约束与不变量
 

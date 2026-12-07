@@ -13,6 +13,13 @@ from typing import Any, Callable
 from escape_room_rank.carpool_gap_urgency import CarpoolRuleCandidate, CarpoolSessionSnapshot
 from escape_room_rank.core import EscapeRankError, ValidationError
 from escape_room_rank.escape_rank_registry import PolicyPatchRequest
+from escape_room_rank.final_board import (
+    build_final_board_service,
+    parse_board_session,
+    parse_schedule_roster,
+    run_final_board_scenario,
+)
+from escape_room_rank.final_board.contracts import BoardBatch, GmWithdrawalEvent
 from escape_room_rank.gm_slot_quota import BranchDemand, SessionQuotaCandidate
 from escape_room_rank.repeat_play_penalizer import ChannelSignalCandidate
 from escape_room_rank.theme_sliding_spread import ThemeCandidate
@@ -28,6 +35,8 @@ ROUTE_INDEX: tuple[dict[str, str], ...] = (
     {"method": "POST", "path": "/api/v1/escape/gm-quota", "summary": "M4 Hamilton GM/branch slot allocator"},
     {"method": "POST", "path": "/api/v1/escape/fatigue-debias", "summary": "M5 IPS debiasing & fatigue decay"},
     {"method": "POST", "path": "/api/v1/escape/rank", "summary": "End-to-end 6-stage weekend reranking"},
+    {"method": "POST", "path": "/api/v1/escape/final-board", "summary": "Final-board scenario script, or stateful operation envelope (publish_batch/withdraw_gm/ingest_roster/audit/result)"},
+    {"method": "POST", "path": "/api/v1/escape/weekend-final-board", "summary": "Alias of /api/v1/escape/final-board (周末密室精排终榜入口)"},
     {"method": "GET", "path": "/api/v1/escape/policy", "summary": "M6 active policy edition & history"},
     {"method": "POST", "path": "/api/v1/escape/policy/publish", "summary": "M6 publish policy & invalidate caches"},
     {"method": "POST", "path": "/api/v1/escape/policy/rollback", "summary": "M6 rollback policy edition"},
@@ -40,6 +49,74 @@ class EscapeRankRouter:
 
     def __init__(self, db_path: str | Path | None = None, policy_path: str | Path | None = None) -> None:
         self.pipeline = EscapeRankPipeline(db_path=db_path, policy_path=policy_path)
+        # Long-lived final-board coordinators keyed by board_id for stateful operation calls.
+        self._board_coordinators: dict[str, Any] = {}
+
+    def _dispatch_final_board_operation(
+        self, body: dict[str, Any]
+    ) -> tuple[int, dict[str, Any]]:
+        """Dispatch a stateful final-board operation envelope against one coordinator."""
+        op = str(body.get("operation") or "")
+        board_id = str(body.get("board_id", "default"))
+        svc = self._board_coordinators.get(board_id)
+        if svc is None:
+            svc = build_final_board_service(body, pipeline=self.pipeline)
+            self._board_coordinators[board_id] = svc
+
+        if op == "seed_published":
+            sessions = [
+                parse_board_session(item, default_batch_id="published")
+                for item in body.get("sessions", [])
+            ]
+            records = svc.seed_published_board(
+                sessions,
+                revision=int(body.get("revision", 1)),
+                published_at_ts=int(body.get("published_at_ts", 0)),
+            )
+            return HTTPStatus.OK, {"operation": op, "records": [r.to_dict() for r in records]}
+
+        if op == "publish_batch":
+            raw_batch = body.get("batch") if isinstance(body.get("batch"), dict) else body
+            batch_id = str(raw_batch.get("batch_id", raw_batch.get("id", "batch")))
+            batch = BoardBatch(
+                batch_id=batch_id,
+                sessions=tuple(
+                    parse_board_session(item, default_batch_id=batch_id)
+                    for item in raw_batch.get("sessions", [])
+                ),
+                revision=int(raw_batch.get("revision", 0)),
+                published_at_ts=int(raw_batch.get("published_at_ts", 0)),
+            )
+            return HTTPStatus.OK, {"operation": op, "batch": svc.publish_batch(batch).to_dict()}
+
+        if op == "withdraw_gm":
+            event = GmWithdrawalEvent(
+                gm_id=str(body["gm_id"]),
+                event_ts=int(body.get("event_ts", 0)),
+                revision=int(body.get("revision", 0)),
+                reason=str(body.get("reason", "GM_TEMPORARY_WITHDRAWAL")),
+            )
+            return HTTPStatus.OK, {"operation": op, "withdrawal": svc.withdraw_gm(event).to_dict()}
+
+        if op == "ingest_roster":
+            raw_roster = body.get("roster") if isinstance(body.get("roster"), dict) else body
+            result = svc.ingest_roster(parse_schedule_roster(raw_roster))
+            return HTTPStatus.OK, {"operation": op, "roster": result.to_dict()}
+
+        if op == "recompute_audit":
+            audit = svc.recompute_theme_audit(
+                request_id=body.get("request_id"),
+                created_at=int(body["created_at"]) if body.get("created_at") is not None else None,
+            )
+            return HTTPStatus.OK, {"operation": op, "audit": audit.to_dict()}
+
+        if op == "result":
+            return HTTPStatus.OK, {"operation": op, "result": svc.build_result().to_dict()}
+
+        return HTTPStatus.BAD_REQUEST, {
+            "error": "UNKNOWN_BOARD_OPERATION",
+            "message": f"Unsupported final-board operation: {op!r}",
+        }
 
     def dispatch(self, method: str, path: str, payload: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
         clean_method = method.upper()
@@ -170,6 +247,15 @@ class EscapeRankRouter:
                     total_slots=body.get("total_slots"),
                     top_k=body.get("top_k"),
                 )
+                return HTTPStatus.OK, result
+
+            if clean_method == "POST" and clean_path in (
+                "/api/v1/escape/final-board",
+                "/api/v1/escape/weekend-final-board",
+            ):
+                if body.get("operation"):
+                    return self._dispatch_final_board_operation(body)
+                result = run_final_board_scenario(body, pipeline=self.pipeline)
                 return HTTPStatus.OK, result
 
             if clean_method == "POST" and clean_path == "/api/v1/escape/policy/publish":

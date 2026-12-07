@@ -18,6 +18,7 @@ from escape_room_rank.escape_rank_registry import (
     PolicyPatchRequest,
 )
 from escape_room_rank.escape_rerank_trace import AblationDelta, EscapeRerankTraceService
+from escape_room_rank.final_board import run_final_board_scenario
 from escape_room_rank.gm_slot_quota import (
     BranchDemand,
     GmSlotQuotaService,
@@ -388,6 +389,16 @@ class EscapeRankPipeline:
             "ablation": ablation.to_dict(),
             "trace_id": trace.trace_id,
         }
+
+    def publish_final_board(self, scenario: dict[str, Any]) -> dict[str, Any]:
+        """Issue the weekend final board with host arrangements and event handling.
+
+        Delegates to the ``final_board`` workflow reusing this pipeline's active
+        policy stamp, theme-spread service and trace vault. The scenario script
+        may contain the published baseline, concurrent batches, GM withdrawals,
+        late stale rosters and backup/refill configuration.
+        """
+        return run_final_board_scenario(scenario, pipeline=self)
 
 
 def run_weekend_ranking(

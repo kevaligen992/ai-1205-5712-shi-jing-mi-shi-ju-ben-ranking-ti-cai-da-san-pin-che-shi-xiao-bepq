@@ -22,6 +22,7 @@
 | 曝光疲劳与 IPS 去偏 | 对异构召回分执行 Z-Score 归一化、位置逆倾向纠偏与重玩衰减 | `POST /api/v1/escape/fatigue-debias` | `src/escape_room_rank/repeat_play_penalizer/contracts.py` `src/escape_room_rank/repeat_play_penalizer/fatigue_debiase.py` `src/escape_room_rank/repeat_play_penalizer/service.py` | `tests/test_repeat_play_penalizer.py` |
 | 策略版本与失效传播 | 在 SQLite WAL 维护版本与哈希，乐观锁发布或回滚并触发下游缓存失效 | `POST /api/v1/escape/policy/publish` | `src/escape_room_rank/escape_rank_registry/contracts.py` `src/escape_room_rank/escape_rank_registry/rank_wal.py` `src/escape_room_rank/escape_rank_registry/service.py` | `tests/test_escape_rank_registry.py` |
 | 重排轨迹与消融审计 | 持久化每次终排单轨迹、理由码分布与原序对比消融增量 | `GET /api/v1/escape/traces` | `src/escape_room_rank/escape_rerank_trace/contracts.py` `src/escape_room_rank/escape_rerank_trace/rerank_vault.py` `src/escape_room_rank/escape_rerank_trace/service.py` | `tests/test_escape_rerank_trace.py` |
+| 周末终榜主持编排与补位审计 | 已发榜安排最小挪动保留、缺一人拼车关约前落主持、系统裁决最小补位范围、两批并发同主持同段互斥、撤档墓碑拒绝晚到旧排班、配额+候补自动补齐、按补位后终榜重算题材打散增益 | `POST /api/v1/escape/final-board`；`python -m escape_room_rank.cli final-board` | `src/escape_room_rank/final_board/contracts.py` `ledger.py` `planner.py` `service.py` `scenario.py` | `tests/test_final_board.py` |
 
 ## 3. 边界条件与可靠性设计
 
@@ -37,6 +38,9 @@
 | 离散配额舍入守恒分配 | 多门店周末场次配额舍入漂移；直觉处理易导致：各店分别 `round()` 后总和偏离可用主持人总槽位 | 使用 `Decimal` 精度 Hamilton 最大余额法守恒分配 | `src/escape_room_rank/gm_slot_quota/gm_allocator.py:13` | `tests/test_gm_slot_quota.py::TestGmSlotQuota::test_hamilton_largest_remainder_conservation` |
 | 多路异构分数融合与位置纠偏 | 异构召回分直接相加与首屏位置偏置；直觉处理易导致：放大某路原始分倍数即垄断排序，深位高质场次被埋没 | 各路独立 Z-Score 归一化并结合 IPS 逆倾向加权纠偏 | `src/escape_room_rank/repeat_play_penalizer/fatigue_debiase.py:61` | `tests/test_repeat_play_penalizer.py::TestRepeatPlayPenalizer::test_ips_debiasing_and_scale_invariant_fusion` |
 | 版本与参数变更缓存自动失效 | 更新题材窗口或提权参数后复用旧缓存；直觉处理易导致：下游缓存仅按场次 ID 索引，配置变更后仍读陈旧结果 | 发布版号生成 `(edition_id, config_hash)` 并同步清空下游缓存 | `src/escape_room_rank/escape_rank_registry/rank_wal.py:182` | `tests/test_escape_rank_registry.py::TestEscapeRankRegistry::test_policy_edition_hash_invalidates_caches` |
+| 两批并发出榜主持档期互斥 | 两批精排同时提交且首选同一主持的重叠时段；直觉处理易导致：各批次只见自身输入，同一主持被双派 | 单一 `FinalBoardService` 状态锁 + 共享 `GmScheduleLedger` 检查-提交原子原语，冲突方由系统改派最佳空闲候补并输出补位范围 | `src/escape_room_rank/final_board/ledger.py` `src/escape_room_rank/final_board/service.py` | `tests/test_final_board.py::TestConcurrentBatchPublishing` |
+| 撤档后晚到旧排班复活场次 | 主持撤档并补位后，异步旧排班快照迟到仍携带旧指派；直觉处理易导致：旧数据覆盖新状态，已撤场次重新出榜 | 单调 `revision`/`as_of_ts` 高水位 + 撤档墓碑；陈旧 roster 整单 `STALE_SCHEDULE_REJECTED` 且 roster 摄入不改权威终榜 | `src/escape_room_rank/final_board/service.py` | `tests/test_final_board.py::TestWithdrawalAndStaleGuard` |
+| 补位后审计增益口径 | 撤场补位改变了终榜成员/主持后，审计仍引用撤档前缓存指标；直觉处理易导致：增益指标与实际终榜脱节 | 审计以补位后 `ON_BOARD` 终榜序列重建 `ThemeCandidate`，重算终榜顺序/raw/MMR 指标并把终榜 ID 序列写入轨迹 | `src/escape_room_rank/final_board/service.py` | `tests/test_final_board.py::TestFinalBoardSampleNarrative::test_audit_recomputes_theme_gain_on_post_refill_board` |
 
 ## 4. 核心不变式与一致性约束
 

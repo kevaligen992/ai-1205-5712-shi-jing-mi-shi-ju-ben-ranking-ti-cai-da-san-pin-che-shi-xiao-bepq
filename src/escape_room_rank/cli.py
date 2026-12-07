@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from escape_room_rank.escape_rank_registry import PolicyPatchRequest
+from escape_room_rank.final_board import run_final_board_scenario
 
 from .pipeline import EscapeRankPipeline, parse_candidate_list, parse_player_profile, run_weekend_ranking
 
@@ -24,6 +25,17 @@ def _default_policy_path() -> Path:
 def run_demo_command(sample_dir: Path, db_path: str | None, policy_path: Path) -> dict[str, Any]:
     dataset = sample_dir / "weekend_escape_sessions.json"
     return run_weekend_ranking(dataset_path=dataset, db_path=db_path, policy_path=policy_path)
+
+
+def run_final_board_command(
+    sample_dir: Path,
+    db_path: str | None,
+    policy_path: Path,
+    scenario_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Issue the weekend final board with GM arrangements and the full event script."""
+    dataset = Path(scenario_path) if scenario_path else sample_dir / "weekend_final_board.json"
+    return run_final_board_scenario(dataset, db_path=db_path, policy_path=policy_path)
 
 
 def run_degraded_command(sample_dir: Path, db_path: str | None, policy_path: Path) -> dict[str, Any]:
@@ -102,6 +114,22 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("demo", help="Run weekend ranking on sample_data/weekend_escape_sessions.json")
     sub.add_parser("degraded", help="Run dirty/degraded scenarios (OOD, extremes, empty sets)")
     sub.add_parser("policy-rollout", help="Run policy update, cache invalidation, and rollback")
+    final_board = sub.add_parser(
+        "final-board",
+        help="Issue the final board with GM arrangements, batch publish, withdrawal refill and audit",
+    )
+    final_board.add_argument(
+        "scenario",
+        nargs="?",
+        default=None,
+        help="Final-board scenario JSON path (default: sample_data/weekend_final_board.json)",
+    )
+    final_board.add_argument(
+        "--scenario-path",
+        dest="scenario_path",
+        default=None,
+        help="Alternative way to pass the final-board scenario JSON path",
+    )
     sub.add_parser("inspect", help="Inspect active policy and recent rerank traces")
     return parser
 
@@ -114,6 +142,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "demo":
         out = run_demo_command(sample_dir, args.db, policy_path)
+    elif args.command == "final-board":
+        scenario_arg = getattr(args, "scenario_path", None) or getattr(args, "scenario", None)
+        out = run_final_board_command(sample_dir, args.db, policy_path, scenario_arg)
     elif args.command == "degraded":
         out = run_degraded_command(sample_dir, args.db, policy_path)
     elif args.command == "policy-rollout":
