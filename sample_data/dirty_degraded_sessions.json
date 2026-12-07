@@ -1,0 +1,161 @@
+{
+  "description": "Dirty and degraded weekend escape room ranking cases (OOD noise, extreme logits, boundary lockouts, empty pools)",
+  "cases": [
+    {
+      "case_id": "degraded-ood-and-extreme-logits",
+      "query_ts": 1733486400,
+      "total_slots": 4,
+      "top_k": 5,
+      "player": {
+        "player_id": "ply-ood-01",
+        "party_size": 2,
+        "horror_tolerance": 2.5,
+        "preferred_puzzle_density": 3.0,
+        "preferred_themes": ["Mystery", "SciFi"]
+      },
+      "candidates": [
+        {
+          "session_id": "deg-ood-01",
+          "room_id": "rm-corrupted-99",
+          "title": "异常参数测试密室",
+          "theme": "Horror",
+          "branch_id": "branch_jing_an",
+          "gm_id": "gm-none",
+          "horror_level": 18.0,
+          "puzzle_density": 14.5,
+          "min_party": 20,
+          "max_party": 40,
+          "duration_minutes": 480,
+          "current_players": 1,
+          "open_ts": 1733479200,
+          "kickoff_ts": 1733488200,
+          "base_rating": 4.9,
+          "raw_recall_logit": 480.0,
+          "relevance_label": 0
+        },
+        {
+          "session_id": "deg-ext-pos",
+          "room_id": "rm-extreme-valid",
+          "title": "极限正分合规场次",
+          "theme": "Mystery",
+          "branch_id": "branch_xuhui",
+          "gm_id": "gm-chen",
+          "horror_level": 2.0,
+          "puzzle_density": 3.5,
+          "min_party": 4,
+          "max_party": 6,
+          "duration_minutes": 90,
+          "current_players": 4,
+          "open_ts": 1733479200,
+          "kickoff_ts": 1733488000,
+          "base_rating": 4.8,
+          "raw_recall_logit": 450.0,
+          "relevance_label": 3
+        },
+        {
+          "session_id": "deg-ext-neg",
+          "room_id": "rm-extreme-low",
+          "title": "极限负分合规场次",
+          "theme": "SciFi",
+          "branch_id": "branch_huangpu",
+          "gm_id": "gm-he",
+          "horror_level": 2.1,
+          "puzzle_density": 3.0,
+          "min_party": 4,
+          "max_party": 6,
+          "duration_minutes": 90,
+          "current_players": 3,
+          "open_ts": 1733479200,
+          "kickoff_ts": 1733490000,
+          "base_rating": 4.3,
+          "raw_recall_logit": -450.0,
+          "relevance_label": 1
+        }
+      ]
+    },
+    {
+      "case_id": "degraded-window-boundary-and-rule-conflict",
+      "query_ts": 1733486400,
+      "total_slots": 4,
+      "top_k": 5,
+      "player": {
+        "player_id": "ply-bnd-02",
+        "party_size": 2,
+        "horror_tolerance": 2.0,
+        "preferred_puzzle_density": 3.0,
+        "preferred_themes": ["Mechanism"]
+      },
+      "candidates": [
+        {
+          "session_id": "deg-at-kickoff",
+          "room_id": "rm-kickoff-edge",
+          "title": "整点锁场边界场",
+          "theme": "Mechanism",
+          "branch_id": "branch_jing_an",
+          "gm_id": "gm-wu",
+          "horror_level": 1.5,
+          "puzzle_density": 3.5,
+          "min_party": 4,
+          "max_party": 6,
+          "duration_minutes": 90,
+          "current_players": 4,
+          "open_ts": 1733479200,
+          "kickoff_ts": 1733486400,
+          "base_rating": 4.9,
+          "relevance_label": 3
+        },
+        {
+          "session_id": "deg-no-gm-conflict",
+          "room_id": "rm-conflict-hold",
+          "title": "缺主持人冲突场",
+          "theme": "Mystery",
+          "branch_id": "branch_xuhui",
+          "gm_id": "gm-none",
+          "horror_level": 1.8,
+          "puzzle_density": 3.2,
+          "min_party": 4,
+          "max_party": 6,
+          "duration_minutes": 90,
+          "current_players": 4,
+          "open_ts": 1733479200,
+          "kickoff_ts": 1733487900,
+          "base_rating": 4.7,
+          "has_gm_assigned": false,
+          "is_early_bird": true,
+          "relevance_label": 2
+        },
+        {
+          "session_id": "deg-clean-open",
+          "room_id": "rm-clean-fallback",
+          "title": "正常兜底可约场",
+          "theme": "Mechanism",
+          "branch_id": "branch_huangpu",
+          "gm_id": "gm-xu",
+          "horror_level": 1.2,
+          "puzzle_density": 3.4,
+          "min_party": 4,
+          "max_party": 6,
+          "duration_minutes": 90,
+          "current_players": 4,
+          "open_ts": 1733479200,
+          "kickoff_ts": 1733488200,
+          "base_rating": 4.6,
+          "relevance_label": 2
+        }
+      ]
+    },
+    {
+      "case_id": "degraded-empty-candidate-pool",
+      "query_ts": 1733486400,
+      "total_slots": 4,
+      "top_k": 5,
+      "player": {
+        "player_id": "ply-empty-03",
+        "party_size": 2,
+        "horror_tolerance": 2.0,
+        "preferred_puzzle_density": 3.0
+      },
+      "candidates": []
+    }
+  ]
+}

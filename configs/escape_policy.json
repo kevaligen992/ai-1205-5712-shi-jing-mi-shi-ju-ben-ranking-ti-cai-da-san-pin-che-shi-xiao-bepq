@@ -1,0 +1,25 @@
+{
+  "edition_id": "2026w49-weekend-v1",
+  "theme_spread_window": 3,
+  "mmr_lambda": 0.68,
+  "carpool_needs_one_boost": 1.85,
+  "carpool_urgent_minutes": 45,
+  "thrill_temperature": 1.35,
+  "ood_distance_threshold": 3.4,
+  "ood_energy_threshold": -0.8,
+  "fatigue_half_life_hours": 36.0,
+  "ips_clip_min": 0.12,
+  "top_k": 10,
+  "theme_weights": {
+    "Horror": 1.0,
+    "Mystery": 1.05,
+    "Mechanism": 1.0,
+    "Emotional": 0.95,
+    "SciFi": 1.02
+  },
+  "branch_slot_budgets": {
+    "branch_jing_an": 12,
+    "branch_xuhui": 10,
+    "branch_huangpu": 8
+  }
+}

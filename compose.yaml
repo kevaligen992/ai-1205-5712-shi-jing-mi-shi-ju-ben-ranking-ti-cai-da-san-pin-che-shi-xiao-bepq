@@ -1,0 +1,16 @@
+services:
+  escape-room-rank:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${PORT:-18612}:8000"
+    environment:
+      ESCAPE_RANK_DB: /tmp/escape_room_rank.sqlite3
+      ESCAPE_POLICY_PATH: /app/configs/escape_policy.json
+      ESCAPE_SAMPLE_DIR: /app/sample_data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
